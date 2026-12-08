@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using Notes.Core.Services;
+using Notes.Core.Abstractions;
 
 namespace Notes.Api.Controllers;
 
@@ -7,9 +7,9 @@ namespace Notes.Api.Controllers;
 [Route("api/v1/notes")]
 public sealed class NotesController : ControllerBase
 {
-    private readonly NoteService _notes;
+    private readonly INoteService _notes;
 
-    public NotesController(NoteService notes)
+    public NotesController(INoteService notes)
     {
         _notes = notes;
     }
@@ -27,11 +27,15 @@ public sealed class NotesController : ControllerBase
         try
         {
             var note = await _notes.AddAsync(request.Title, request.Body, cancellationToken);
-            return Ok(NoteResponse.From(note));
+            var response = NoteResponse.From(note);
+            return Created($"/api/v1/notes/{response.Id}", response);
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(new { error = "INVALID_NOTE", message = ex.Message });
+            return Problem(
+                detail: ex.Message,
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Invalid note");
         }
     }
 }

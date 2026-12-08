@@ -1,6 +1,6 @@
-namespace Notes.Core.Services;
+namespace Notes.Worker;
 
-public readonly record struct WorkerStepResult(int Failures, TimeSpan Delay);
+public readonly record struct WorkerStepResult(int Failures, TimeSpan Delay, Exception? Error = null);
 
 public static class WorkerStep
 {
@@ -8,6 +8,7 @@ public static class WorkerStep
         Func<CancellationToken, Task> work,
         int failures,
         TimeSpan normalDelay,
+        TimeSpan baseBackoff,
         TimeSpan maxBackoff,
         CancellationToken cancellationToken)
     {
@@ -20,11 +21,12 @@ public static class WorkerStep
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             var next = failures + 1;
-            var seconds = Math.Min(maxBackoff.TotalSeconds, 5 * Math.Pow(2, next - 1));
-            return new WorkerStepResult(next, TimeSpan.FromSeconds(seconds));
+            var exponent = Math.Min(next - 1, 30);
+            var seconds = Math.Min(maxBackoff.TotalSeconds, baseBackoff.TotalSeconds * Math.Pow(2, exponent));
+            return new WorkerStepResult(next, TimeSpan.FromSeconds(seconds), ex);
         }
     }
 }

@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 using Notes.Core.Abstractions;
 using Notes.Core.Domain;
 
-namespace Notes.Core.Infrastructure;
+namespace Notes.Infrastructure;
 
 public sealed class SqliteNoteStore : INoteStore
 {
@@ -16,7 +16,7 @@ public sealed class SqliteNoteStore : INoteStore
 
     public async Task AddAsync(Note note, CancellationToken cancellationToken)
     {
-        await using var connection = Open();
+        await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO notes (id, title, body, published)
@@ -43,7 +43,7 @@ public sealed class SqliteNoteStore : INoteStore
 
     public async Task MarkPublishedAsync(Guid id, CancellationToken cancellationToken)
     {
-        await using var connection = Open();
+        await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = "UPDATE notes SET published = 1 WHERE id = $id";
         command.Parameters.AddWithValue("$id", id.ToString());
@@ -52,7 +52,7 @@ public sealed class SqliteNoteStore : INoteStore
 
     private async Task<IReadOnlyList<Note>> QueryAsync(string sql, CancellationToken cancellationToken)
     {
-        await using var connection = Open();
+        await using var connection = await OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         var notes = new List<Note>();
@@ -70,24 +70,30 @@ public sealed class SqliteNoteStore : INoteStore
         return notes;
     }
 
-    private SqliteConnection Open()
+    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
     {
         var connection = new SqliteConnection(_connectionString);
-        connection.Open();
+        await connection.OpenAsync(cancellationToken);
+        await using var pragma = connection.CreateCommand();
+        pragma.CommandText = "PRAGMA busy_timeout = 5000;";
+        await pragma.ExecuteNonQueryAsync(cancellationToken);
         return connection;
     }
 
     private void EnsureSchema()
     {
-        using var connection = Open();
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
+            PRAGMA journal_mode = WAL;
+            PRAGMA busy_timeout = 5000;
             CREATE TABLE IF NOT EXISTS notes (
                 id TEXT PRIMARY KEY,
                 title TEXT NOT NULL,
                 body TEXT NOT NULL,
                 published INTEGER NOT NULL
-            )
+            );
             """;
         command.ExecuteNonQuery();
     }

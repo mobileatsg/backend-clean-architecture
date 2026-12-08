@@ -1,7 +1,7 @@
 using Notes.Core.Abstractions;
-using Xunit;
 using Notes.Core.Domain;
 using Notes.Core.Services;
+using Xunit;
 
 namespace Notes.Core.Tests;
 
@@ -19,6 +19,18 @@ public sealed class NoteServiceTests
         Assert.Equal("Hello", added.Title);
         Assert.False(added.Published);
         Assert.Contains(listed, note => note.Id == added.Id);
+    }
+
+    [Fact]
+    public async Task Add_trims_title_and_normalizes_null_body()
+    {
+        var store = new MemoryNoteStore();
+        var service = new NoteService(store);
+
+        var added = await service.AddAsync("  Hello  ", null!, CancellationToken.None);
+
+        Assert.Equal("Hello", added.Title);
+        Assert.Equal("", added.Body);
     }
 
     [Fact]

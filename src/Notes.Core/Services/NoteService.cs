@@ -3,7 +3,7 @@ using Notes.Core.Domain;
 
 namespace Notes.Core.Services;
 
-public sealed class NoteService
+public sealed class NoteService : INoteService
 {
     private readonly INoteStore _store;
 

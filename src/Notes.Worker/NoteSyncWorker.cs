@@ -1,11 +1,11 @@
 using Notes.Core.Abstractions;
-using Notes.Core.Services;
 
 namespace Notes.Worker;
 
 public sealed class NoteSyncWorker : BackgroundService
 {
     private static readonly TimeSpan NormalDelay = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan BaseBackoff = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromMinutes(5);
 
     private readonly IServiceScopeFactory _scopes;
@@ -32,11 +32,16 @@ public sealed class NoteSyncWorker : BackgroundService
                     token => sync.RunOnceAsync(token),
                     failures,
                     NormalDelay,
+                    BaseBackoff,
                     MaxBackoff,
                     stoppingToken);
-                if (result.Failures > 0)
+                if (result.Error is not null)
                 {
-                    _logger.LogError("Note sync tick failed ({Failures} in a row)", result.Failures);
+                    _logger.LogError(
+                        result.Error,
+                        "Note sync tick failed ({Failures} in a row); retrying in {Delay}",
+                        result.Failures,
+                        result.Delay);
                 }
                 failures = result.Failures;
                 delay = result.Delay;

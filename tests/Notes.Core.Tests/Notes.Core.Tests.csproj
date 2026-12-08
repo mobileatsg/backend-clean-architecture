@@ -1,8 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
@@ -12,5 +9,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Notes.Core\Notes.Core.csproj" />
+    <ProjectReference Include="..\..\src\Notes.Infrastructure\Notes.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Notes.Worker\Notes.Worker.csproj" />
   </ItemGroup>
 </Project>
